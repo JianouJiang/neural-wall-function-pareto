@@ -1,0 +1,33 @@
+# LaTeX intermediates
+*.aux
+*.bbl
+*.blg
+*.log
+*.out
+*.fdb_latexmk
+*.fls
+*.spl
+*.synctex.gz
+*.toc
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+.venv/
+venv/
+*.egg-info/
+.pytest_cache/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Editors
+.vscode/
+.idea/
+*.swp
+
+# Large reproduction artefacts (must be fetched per data/README.md)
+data/dns_706_profiles.npz
+results/cached_pareto_sweep.npz

@@ -1,0 +1,17 @@
+# Core scientific stack
+numpy>=1.24
+scipy>=1.10
+pandas>=2.0
+matplotlib>=3.7
+
+# Machine learning
+torch>=2.0
+torchdiffeq>=0.2.3
+
+# Statistics / validation
+scikit-learn>=1.3
+
+# I/O and plotting helpers
+h5py>=3.8
+tqdm>=4.65
+seaborn>=0.13
