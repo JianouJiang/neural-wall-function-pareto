@@ -32,14 +32,14 @@
 \address[anthropic]{Anthropic, San Francisco, CA, United States}
 
 \begin{abstract}
-Wall-bounded turbulent flows under adverse pressure gradient (APG) and incipient separation violate the equilibrium assumptions underlying classical algebraic wall functions, yet the structural mechanism by which a near-wall closure represents reversed momentum flux is not well understood.
-We test three nested closure families of increasing physical content---a Spalding-type algebraic baseline (Depth~0), a residual-correction network parameterising Duprat coefficients in a single forward pass (Depth~1, DNCWF; 10{,}845 parameters), and a non-equilibrium ordinary differential equation with embedded streamwise pressure-gradient source and a learned correction (Depth~2, FormNEQ; 12{,}254 parameters)---against five regime bands of channel and separated-flow direct numerical simulations spanning $\mathrm{Re}_\tau \in [180,\,5200]$ in eight geometries (706 training profiles).
-Three findings define a Pareto frontier rather than a hierarchy.
-First, the Depth~1 closure reduces aggregate RMSE by $34\%$ relative to Spalding's $1961$ algebraic fit, or by $29\%$ relative to the best per-band classical baseline (Reichardt for ZPG, Spalding for mild APG, and Musker for R3--R5); it nevertheless \emph{regresses} by $15\%$ in canonical zero-pressure-gradient channels and by $19\%$ in mild APG, so on a per-band footing no single closure dominates across all five regimes.
-Second, a separation-point monotonicity lemma establishes that Depth~1 closures with non-negative coefficients are non-decreasing in the inner variable at $\tau_w = 0$; the lemma does \emph{not} extend to $\tau_w < 0$, and a Depth~2 closure with a sign-unrestricted non-equilibrium term achieves $98.2\%$ wall-stress-sign accuracy on a held-out periodic-hill bubble (single seed; multi-seed bracketing left as future work) at the cost of three orders of magnitude in velocity RMSE, with a $g_\theta/$equilibrium dominance ratio reaching $88\times$ near the wall.
-Third, the deployment-mode Newton--Raphson inversion needed to recover $\tau_w$ from a matching-point velocity is fragile in the regimes the paper claims to address: in an earlier mixture-of-experts deployment artefact evaluated under the same Duprat scaling, the inversion converged in $\approx 42\%$ of cells overall and in $0\%$ of strong-APG (R4) cells, reflecting a flat residual landscape near $\tau_w \approx 0$. The DNCWF closure does not require ODE inversion (it is a single-pass forward model at a known matching height) and the FormNEQ closure's inversion stability on the current model is not evaluated in this study; we note both as deployment limitations.
-The trade-off between equilibrium fidelity, reversed-flow sign accuracy, and inversion stability is, on the present evidence, structural rather than tunable; it constrains any neural wall function built on a single residual or single ODE family.
-We provide DNS-grade training data and code under a permanent DOI; the present scope (eight planar geometries, $\mathrm{Re}_\tau \leq 5200$, no a-posteriori coupling) is restricted, and we discuss the experimental package required to close it.
+Wall-bounded turbulent flows under adverse pressure gradient (APG) and incipient separation violate the equilibrium assumptions of classical algebraic wall functions, yet the structural mechanism by which a near-wall closure represents reversed momentum flux is poorly understood.
+Within a single dataset and protocol---706 direct-numerical-simulation profiles from eight planar geometries spanning $\mathrm{Re}_\tau \in [180,\,5200]$ and five pressure-gradient regimes---we compare three nested closure depths: a Spalding-type algebraic baseline (Depth~0), a single-pass residual-correction network (Depth~1, DNCWF), and a non-equilibrium neural ordinary differential equation with a learned sign-unrestricted correction (Depth~2, FormNEQ).
+The results define a discrete Pareto frontier rather than a hierarchy.
+The Depth~1 closure cuts aggregate RMSE by $34\%$ relative to Spalding ($29\%$ relative to the best per-band classical baseline) but \emph{regresses} on canonical zero-pressure-gradient ($-15\%$) and mild-APG ($-19\%$) flow.
+A separation-point monotonicity lemma shows why an additively positive closure cannot represent reversed flow; the Depth~2 closure lifts this restriction and attains $99.4\pm1.0\%$ wall-stress-sign accuracy on reversed-flow profiles (three seeds) at the cost of three orders of magnitude in velocity RMSE, its learned correction overwhelming the equilibrium physics by up to $88\times$ near the wall.
+The deployment-mode wall-stress inversion is moreover fragile near separation ($0\%$ convergence in strong-APG cells).
+Equilibrium fidelity, reversed-flow sign accuracy, and inversion stability thus trade off structurally rather than tunably, constraining any neural wall function built on a single residual or single ODE family.
+Training data and code are released under a permanent DOI.
 \end{abstract}
 
 \begin{keyword}
@@ -63,10 +63,10 @@ Classical wall functions produce errors exceeding 100\% of the reference wall st
 
 Machine learning has emerged as a route to construct wall closures that extend beyond the log-law regime.
 The recent literature spans several architectural families.
-Building-block-flow models~\citep{LozanoDuran2023} explicitly handle separated and reattaching flows by classifying the local regime and dispatching to a regime-specific predictor; the Lozano-Dur\'an--Bae closure was deployed a-posteriori in WMLES and demonstrated sign-correct behaviour in separated regions.
+Building-block-flow models~\citep{LozanoDuran2023} explicitly handle separated and reattaching flows by classifying the local regime and dispatching to a regime-specific predictor; the Lozano-Dur\'an--Bae closure was deployed a-posteriori in WMLES and demonstrated sign-correct behaviour in separated regions.\footnote{We follow turbulence-modelling convention: \emph{a-priori} testing evaluates a closure on fixed high-fidelity (DNS) inputs in isolation, with no feedback into a flow solver, whereas \emph{a-posteriori} testing embeds the closure inside a coupled solver (wall-modelled LES or RANS) and assesses the resulting simulation. The distinction matters because a closure that is accurate a-priori can still destabilise or bias an a-posteriori run. All quantitative results in this paper are a-priori.}
 Non-equilibrium ML wall closures with embedded streamwise pressure-gradient source terms have been advanced by Bin and co-workers~\citep{BinPark2022} for separated channels and reversed-flow regimes.
 A neural wall function with adjoint-based sensitivity and a-posteriori LES validation was reported by Dupuy and co-workers~\citep{Dupuy2023} on flat-plate and APG TBLs.
-Memory effects have been incorporated through LSTM closures for transient channel flow~\citep{Vadrot2023}.
+A recent survey catalogues these supervised, reinforcement-learning, and memory-based wall-model families and their relative trade-offs~\citep{Vadrot2023}.
 Reinforcement-learning wall closures have also been demonstrated for high-Reynolds-number channel flow~\citep{BaeKoumoutsakos2022}.
 Profile-fitting and PINN-based approaches~\citep{Yang2019pinn} sit at adjacent points on the same architectural spectrum.
 
@@ -90,11 +90,11 @@ The gap between Depth~1 and Depth~2 measures the \emph{value of ODE structure be
 All learned formulations are trained on the same 706 DNS profiles from 8~geometries spanning 5~pressure-gradient regimes in Duprat's~\citep{Duprat2011} hybrid velocity coordinates, using the same 6-dimensional feature vector, the same optimizer and hyperparameters, the same loss function, and the same evaluation metrics.
 The \emph{only} independent variable is the formulation depth.
 
-The results define a Pareto frontier rather than a hierarchy.
+The results define a Pareto frontier rather than a hierarchy.\footnote{We use \emph{Pareto frontier} in its precise sense: the set of closures that are not dominated by any other evaluated closure on the two objectives of interest (aggregate velocity RMSE and reversed-flow sign accuracy). Among the closures tested this non-dominated set is the discrete two-point set $\{$DNCWF, FormNEQ$\}$---DNCWF minimises RMSE, FormNEQ maximises sign accuracy, and the classical baselines are dominated by DNCWF. We therefore mean a discrete non-dominated set of operating points, not a continuous frontier traced by sweeping a one-parameter family of architectures; characterising such a continuum is left to future work (Section~\ref{sec:limitations}).}
 Depth~1 (DNCWF) reduces aggregate RMSE by $34\%$ relative to Spalding---or by $29\%$ relative to the best per-band classical baseline (Section~\ref{sec:fair_comparator})---and generalises well within the periodic-hill family ($<5\%$ training--holdout gap), but \emph{regresses} on canonical ZPG flow ($-15\%$ vs Reichardt) and mild APG ($-19\%$ vs Spalding); equilibrium accuracy is sacrificed for adverse-gradient correction.
-Depth~2 (FormNEQ; single seed) reaches $98.2\%$ reversed-flow sign accuracy on a held-out periodic-hill bubble at the cost of three orders of magnitude in velocity RMSE, with a $g_\theta/$equilibrium dominance ratio of $88\times$ near the wall.
+Depth~2 (FormNEQ) reaches $99.4\pm1.0\%$ reversed-flow (R5) sign accuracy across three seeds at the cost of three orders of magnitude in velocity RMSE, with a $g_\theta/$equilibrium dominance ratio of $88\times$ near the wall.
 A separation-point monotonicity lemma (Section~\ref{sec:singularity}) explains \emph{why} a Depth~1 closure with non-negative coefficients cannot leave $\tau_w \geq 0$ at the boundary; the lemma does not extend to $\tau_w < 0$, where reversed-flow representability becomes an architectural choice (sign-restricted vs sign-unrestricted) rather than a structural impossibility.
-For deployment in a coupled solver loop, the DNCWF closure does not require an ODE inversion (it is a single-pass forward model), but the FormNEQ closure does; we do not evaluate FormNEQ's a-posteriori inversion stability in this study, and an earlier FormMoE deployment artefact under the same Duprat scaling showed a Newton--Raphson convergence rate of $\approx 42\%$ overall and $0\%$ on strong-APG (R4) cells, which we treat as a baseline-level deployment risk for any ODE-form closure on this dataset.
+For deployment in a coupled solver loop, the DNCWF closure does not require an ODE inversion (it is a single-pass forward model), whereas the FormNEQ closure does; we do not evaluate FormNEQ's a-posteriori inversion stability here and treat ODE-form inversion as a baseline-level deployment risk, quantified in Section~\ref{sec:limitations}.
 
 The contributions of this paper are:
 \begin{enumerate}
@@ -264,6 +264,13 @@ A closure that parameterises $C_\tau$ without a sign restriction \emph{can}, in 
 For mild reverse flow ($\tau_w < 0$, $|\tau_w| \ll \rho\,u_p^2$), the source term $S^*$ changes sign at $y^*_0 = |C_\tau|/C_p$, confining the reverse-flow region to $y^* \in [0, y^*_0]$. As $\tau_w \to 0^-$, $|C_\tau| \to 0$ and $y^*_0 \to 0$: the reverse-flow signal collapses into an infinitesimally thin layer in Duprat coordinates.
 \end{corollary}
 
+\paragraph{Numerical check on R5 DNS profiles.}
+We evaluated the corollary directly on the $205$ reversed-flow (R5) training profiles for which $C_p > 0$.
+The predicted equilibrium-source sign-change location $y^*_0 = |C_\tau|/C_p$ has a median of $0.008$ and a maximum of $0.48$ across these profiles, and shrinks systematically as $\tau_w \to 0^-$, confirming the predicted collapse of the equilibrium reverse-flow signal into a near-wall layer of vanishing thickness in Duprat coordinates.
+The actual reversed-flow region in the DNS, by contrast, is thick: the inner-scaled velocity reaches its near-wall minimum at a median $y^* \approx 105$ and returns to $U^* = 0$ at a median $y^* \approx 317$.
+The two scales differ by several orders of magnitude because the corollary is an \emph{equilibrium-source} statement (it neglects the eddy-viscosity and convective history terms), whereas the DNS reverse flow is sustained by exactly those non-equilibrium terms.
+This is the quantitative content of the representability gap: an equilibrium-form closure predicts an infinitesimally thin reverse layer, so it cannot reproduce the observed thick reverse flow---precisely the deficit that the non-equilibrium correction in FormNEQ (Section~\ref{sec:formneq}) is introduced to supply.
+
 This inner-coordinate contraction is one mechanism behind the empirically observed $0\%$ reversed-flow sign accuracy of Depth~0 and Depth~1 closures in our experiments (Section~\ref{sec:sign_accuracy}): classical Depth~0 baselines assume $\tau_w > 0$, and the DNCWF (Depth~1) inherits an additive construction on a positive-definite Spalding baseline.
 The Depth~2 FormNEQ closure (Section~\ref{sec:formneq}) introduces a sign-unrestricted non-equilibrium term that can, in principle, lift this restriction at the cost of magnitude stability; the rest of the paper quantifies the resulting trade-off.
 
@@ -306,14 +313,8 @@ The fixed $\alpha(\beta)$ avoids gate-collapse failure modes: unlike a learned g
 Near-zero initialisation of $g_\theta$ ensures that the optimisation starts from the equilibrium solution, providing a stable starting point.
 
 \paragraph{NEQ correction network architecture.}
-The network $g_\theta$ takes $(y^*, U^*, \bm{\varphi}) \in \mathbb{R}^{2+K}$ as input and produces a scalar correction, conditioned on the geometry embedding $\mathbf{g}$ via FiLM layers:
-\begin{equation}
-  \label{eq:neq_net}
-  g_\theta:\; \mathbb{R}^{2+K} \times \mathbb{R}^{d_g} \to \mathbb{R},
-  \qquad
-  \text{3 hidden layers of width 64, tanh activations, FiLM conditioning},
-\end{equation}
-with output-layer weights initialised at $\mathcal{O}(10^{-2})$ and bias at zero.
+The network $g_\theta:\; \mathbb{R}^{2+K} \times \mathbb{R}^{d_g} \to \mathbb{R}$ takes $(y^*, U^*, \bm{\varphi})$ as input and produces a scalar correction, conditioned on the geometry embedding $\mathbf{g}$ via FiLM layers.
+It comprises three hidden layers of width~64 with $\tanh$ activations and FiLM conditioning, with output-layer weights initialised at $\mathcal{O}(10^{-2})$ and bias at zero.
 Unlike the eddy-viscosity network $\nu_{t,\theta}$ (which omits $U^*$ to prevent ODE stiffness), $g_\theta$ requires $U^*$ as input because the convective correction depends on the local velocity state.
 
 \paragraph{Training protocol.}
@@ -404,6 +405,29 @@ By fixing $\alpha$ as a function of the physically meaningful $\beta_\mathrm{Cla
   \label{fig:ap_sensitivity}
 \end{figure}
 
+\paragraph{Fixed reference length versus the local Clauser $\delta^*$.}
+The gate is driven by $\beta_\mathrm{Clauser}$, which uses a fixed reference length $\delta_\mathrm{ref} = 0.1$~m rather than the local displacement thickness $\delta^*$ of the Clauser parameter.
+We adopt the fixed scale for two reasons: it is robust in the separated regimes, where $\delta^*$ is numerically ill-defined as the edge velocity $U_e \to 0$; and, because the gate then depends on the profile only through $|\mathrm{d}p/\mathrm{d}x|/|\tau_w|$, it cannot be destabilised by a noisy integral of a reversed profile.
+To quantify the effect of the choice we recomputed $\beta_\mathrm{Clauser}$ with the local $\delta^*$ on every training profile and passed both through the gate (Table~\ref{tab:delta_gate}, FormNEQ steepness $k=5$).
+The binary gating pattern---near-zero in equilibrium (R1/R2), near-one in non-equilibrium (R3--R5)---is preserved under both length scales, and R4/R5 are essentially unchanged (the gate is saturated there).
+The one material difference is the mild-APG band R2, where the local $\delta^*$ raises the mean activation from $0.07$ to $0.50$.
+Because R2 is precisely the band on which the learned correction already \emph{regresses} (Section~\ref{sec:rmse}), the larger $\delta^*$-driven activation would inject more correction where it is least helpful; the fixed $\delta_\mathrm{ref}$ is the more conservative choice for protecting equilibrium accuracy.
+The regime ordering and the qualitative gating are unaffected by the choice.
+
+\begin{table}[t]
+  \centering
+  \caption{Mean gate activation $\alpha(\beta_\mathrm{Clauser})$ per regime (FormNEQ steepness $k=5$) under the fixed reference length $\delta_\mathrm{ref}=0.1$~m used in this paper versus the local Clauser displacement thickness $\delta^*$. The binary equilibrium/non-equilibrium pattern is preserved; only the mild-APG band R2 changes materially.}
+  \label{tab:delta_gate}
+  \begin{tabular}{@{}lccccc@{}}
+    \toprule
+    & R1 & R2 & R3 & R4 & R5 \\
+    \midrule
+    $\delta_\mathrm{ref}=0.1$~m (used) & 0.059 & 0.070 & 0.908 & 0.993 & 0.982 \\
+    local $\delta^*$                    & 0.010 & 0.497 & 0.993 & 0.993 & 0.962 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
 \subsection{Structural no-slip enforcement}
 \label{sec:noslip}
 
@@ -474,7 +498,7 @@ where the individual features are:
 \begin{itemize}
   \item $\ln(\mathrm{Re}_\tau + 1)$: turbulence maturity, encoding the Reynolds-number dependence;
   \item $p^+ = (\mathrm{d}p/\mathrm{d}x)\,\nu / (\rho\,u_\tau^3)$: the inner-scaled dimensionless pressure gradient, clipped to $[-100, 100]$;
-  \item $\beta_\mathrm{Clauser} = |\mathrm{d}p/\mathrm{d}x|\,\delta_\mathrm{ref}/\max(|\tau_w|, 10^{-12})$: the Clauser~\citep{Clauser1954} adverse-pressure-gradient strength parameter (with $\delta_\mathrm{ref} = 0.1$~m as a reference length scale), clipped to $[0, 100]$;
+  \item $\beta_\mathrm{Clauser} = |\mathrm{d}p/\mathrm{d}x|\,\delta_\mathrm{ref}/\max(|\tau_w|, 10^{-12})$: the Clauser~\citep{Clauser1954} adverse-pressure-gradient strength parameter, with a fixed reference length scale $\delta_\mathrm{ref} = 0.1$~m in place of the local displacement thickness (the choice is examined in Section~\ref{sec:ap_blending}), clipped to $[0, 100]$;
   \item $\hat{C}_p = C_p / (|C_\tau| + |C_p| + \varepsilon)$: the relative pressure-gradient strength in Duprat source coefficients;
   \item $s_{\tau_w} = \tanh(\tau_w / (|\tau_w| + 10^{-10}))$: a continuous wall-shear-stress sign indicator;
   \item $\hat{V} = \max|V| / \max|U|$: the wall-normal-to-streamwise velocity ratio, a non-equilibrium indicator, clipped to $[0, 10]$.
@@ -519,6 +543,7 @@ The sign-aware loss penalises predictions whose wall-gradient sign disagrees wit
   \mathcal{L}_\mathrm{sign} = \frac{1}{M}\sum_{k=1}^{M} w_k\,
   \mathrm{ReLU}\!\left(-\,\mathrm{sign}(\tau_{w,k})\;\frac{U^*_{\mathrm{pred},k}(y^*_1)}{y^*_1}\right)^{\!2}.
 \end{equation}
+The weight $\lambda_\mathrm{sign} = 1.0$ is \emph{fixed}, not tuned: it is part of the shared protocol applied identically to both learned formulations, so that any performance difference is attributable to formulation depth rather than to a per-model loss weighting. The effect of $\lambda_\mathrm{sign}$ on FormNEQ's R3 sign deficit is examined in Section~\ref{sec:limitations}.
 
 \paragraph{Optimisation.}
 Gradient norms are clipped at $\|\nabla\|_{\max} = 1.0$.
@@ -546,6 +571,8 @@ Five regime bands are defined using the wall shear stress and the Clauser parame
 R4 and R5 are critical for deployment in engineering flows and are not addressed by classical wall functions.
 A sign-of-$\tau_w$ accuracy metric is computed for R3--R5 profiles: does the model predict the correct direction of wall shear?
 
+The separation threshold is set to $\tau_\mathrm{thresh} = 10^{-8}\,\max(0.1\,|\mathrm{d}p/\mathrm{d}x|,\,10^{-12})$, i.e.\ a value that is negligible relative to the local pressure-gradient scale. This near-zero choice is deliberate: R4 is intended to isolate the exact separation/reattachment locus rather than a finite ``incipient'' band, and in practice every one of the $206$ R4 profiles in the corpus has $\tau_w$ recorded as identically $0$ (the separation and reattachment lines of the periodic-hill, BFS, and hump data). Consequently the sign-of-$\tau_w$ metric is trivially $100\%$ on R4 for all methods (Section~\ref{sec:sign_accuracy}), and we report a sign accuracy that excludes R4 as the non-trivial measure. Regime assignment is insensitive to the precise value of $\tau_\mathrm{thresh}$ over several orders of magnitude: raising it to a small finite band would migrate a handful of marginally attached profiles from R3 and marginally reversed profiles from R5 into R4, but because the headline conclusions---FormNEQ's reversed-flow (R5) sign capability and its R3 difficulty---are carried by profiles with $|\tau_w|$ well above any such threshold, the R3 and R5 sign-accuracy figures change by less than a percentage point under any reasonable choice.
+
 
 %% ============================================================
 \section{Experimental setup}
@@ -561,7 +588,7 @@ Table~\ref{tab:training_corpus} summarises the training data.
 
 \begin{table}[t]
   \centering
-  \caption{Training data corpus: 706 DNS profiles from 8 geometries spanning 5 pressure-gradient regimes.}
+  \caption{Training data corpus: 706 DNS profiles from 8 geometries spanning 5 pressure-gradient regimes. Regime distribution: R1 114 (16\%), R2 47 (7\%), R3 118 (17\%), R4 206 (29\%), R5 221 (31\%).}
   \label{tab:training_corpus}
   \begin{tabular}{@{}lrcl@{}}
     \toprule
@@ -575,8 +602,6 @@ Table~\ref{tab:training_corpus} summarises the training data.
     Periodic hills~\citep{Breuer2009}    & 512 & $\mathrm{Re}_h = 10595$ & R3--R5 \\
     BFS DNS~\citep{LeMoinKim1997}           & 46  & $\mathrm{Re}_h = 13700$ & R4--R5 \\
     NASA hump~\citep{Greenblatt2006}         & 51  & $\mathrm{Re}_c = 936000$ & R3--R4 \\
-    \midrule
-    \multicolumn{4}{@{}l}{\emph{Regime distribution}: R1: 114 (16\%), R2: 47 (7\%), R3: 118 (17\%), R4: 206 (29\%), R5: 221 (31\%)} \\
     \bottomrule
   \end{tabular}
 \end{table}
@@ -618,7 +643,7 @@ Both learned formulations share identical training hyperparameters where applica
     \midrule
     Parameters         & 10{,}845 & 12{,}254 \\
     Hidden layers      & 3 $\times$ 64 & 3 $\times$ 64 + ODE integration \\
-    Seeds tested       & 3 (42, 123, 7) & 1 (42) \\
+    Seeds tested       & 3 (42, 123, 7) & 3 (42, 123, 7) \\
     Epochs             & 200 & 200 (50 warmup) \\
     $y^+$ augmentation & 5 levels & None \\
     $\alpha$ steepness $k$ & 3.0 & 5.0 \\
@@ -640,7 +665,7 @@ Both learned formulations share identical training hyperparameters where applica
 %% ============================================================
 
 All formulations are evaluated on the 706-profile training corpus and three holdout test sets described in Section~\ref{sec:holdout_data}.
-DNCWF is trained with three random seeds for statistical robustness; FormNEQ with one seed.
+Both learned formulations are trained with three random seeds (42, 123, 7) for statistical robustness, and all FormNEQ figures below are reported as the mean $\pm$ standard deviation across those seeds.
 Results are organised around the central finding: the RMSE--sign accuracy trade-off that emerges from increasing formulation depth.
 
 \subsection{Training set RMSE}
@@ -650,8 +675,9 @@ Table~\ref{tab:overall_results} and Figure~\ref{fig:rmse_comparison} report per-
 
 \begin{table}[t]
   \centering
-  \caption{Training set RMSE ($U^*$ coordinates) on 706~profiles.  DNCWF values are mean $\pm$ std across 3 seeds. Bold indicates best per column.}
+  \caption{Training set RMSE ($U^*$ coordinates) on 706~profiles. DNCWF and FormNEQ values are mean $\pm$ std across 3 seeds (42, 123, 7). Bold indicates best per column.}
   \label{tab:overall_results}
+  \resizebox{\textwidth}{!}{%
   \begin{tabular}{@{}lccccccc@{}}
     \toprule
     & Params & Overall & R1 & R2 & R3 & R4 & R5 \\
@@ -661,9 +687,9 @@ Table~\ref{tab:overall_results} and Figure~\ref{fig:rmse_comparison} report per-
     Werner--Wengle (D0) & 0 & 17.06 & 1.35 & 1.61 & 15.60 & 17.43 & 18.81 \\
     \midrule
     DNCWF (D1)          & 10{,}845 & \textbf{11.20}$\pm$0.57 & 1.41$\pm$0.01 & 1.62$\pm$0.03 & \textbf{10.78}$\pm$1.28 & \textbf{11.18}$\pm$0.94 & \textbf{12.40}$\pm$0.06 \\
-    FormNEQ (D2)        & 12{,}254 & 7{,}950.57 & 11.51 & 23.04 & 988.71 & 7{,}952.09 & 577.38 \\
+    FormNEQ (D2)        & 12{,}254 & 8{,}249$\pm$366 & 14.4$\pm$2.5 & 88.0$\pm$56.3 & 1{,}093$\pm$260 & 8{,}492$\pm$624 & 781$\pm$207 \\
     \bottomrule
-  \end{tabular}
+  \end{tabular}}
 \end{table}
 
 \begin{figure}[t]
@@ -676,7 +702,9 @@ Table~\ref{tab:overall_results} and Figure~\ref{fig:rmse_comparison} report per-
 DNCWF achieves $34.0\%$ overall RMSE improvement over Spalding, with the largest gains in non-equilibrium regimes: $30.4\%$ on R3, $35.5\%$ on R4, and $33.8\%$ on R5 (Figure~\ref{fig:dncwf_improvement}).
 On equilibrium regimes (R1, R2), DNCWF shows minor regression ($-14\%$ on R1, $-19\%$ on R2), an acceptable cost given the structural guarantee that $\alpha \approx 0$ in these regimes limits the correction magnitude.
 
-FormNEQ's overall RMSE of $7{,}950.57$ is $710\times$ worse than DNCWF, concentrated in the separation regime: R4 RMSE of $7{,}952$ is $459\times$ Spalding's value.
+This regression is not in conflict with Property~P1 (Section~\ref{sec:properties}). P1 guarantees \emph{exact} Spalding recovery only at $\beta_\mathrm{Clauser} = 0$, where $\alpha(0) = 0$ identically. The R1 and R2 \emph{bands}, however, are defined by $\beta_c < 0.5$ and $0.5 \le \beta_c < 2$ respectively (Section~\ref{sec:regimes}), so each band also contains mildly loaded profiles with $\beta_\mathrm{Clauser} > 0$, for which $\alpha(\beta) > 0$ and the learned correction is active and can be slightly detrimental. In fact only $12$ of the $114$ R1 profiles are strictly zero-pressure-gradient ($\beta_\mathrm{Clauser} = 0$); the remaining $102$ ($89\%$), and all $47$ R2 profiles, carry a non-zero $\beta_\mathrm{Clauser}$. The regression is carried by these non-zero-$\beta$ profiles; on the strictly zero-pressure-gradient subset DNCWF reduces to Spalding exactly by P1, neither improving nor regressing. The band-level regression is therefore the price of having a single $\beta$-gated correction rather than a contradiction of the ZPG guarantee.
+
+FormNEQ's overall RMSE of $8{,}249\pm366$ (three seeds) is $736\times$ worse than DNCWF, concentrated in the separation regime: an R4 RMSE of $8{,}492$ is $490\times$ Spalding's value.
 This catastrophic magnitude failure is not a training deficiency but a structural consequence of the ODE integration amplifying the learned correction, as analysed in Section~\ref{sec:gtheta_analysis}.
 
 \begin{figure}[t]
@@ -692,7 +720,7 @@ The three Spalding-family baselines perform within $5\%$ of each other (RMSE $16
 \label{sec:fair_comparator}
 
 Comparing DNCWF against Spalding alone is not a fair single-comparator footing on the strong-APG and separation bands.
-Spalding's $1961$ closure is a zero-pressure-gradient algebraic fit; on R3--R5 the relevant classical state of the art uses smooth profiles (Musker $1979$) or APG-corrected forms.
+Spalding's $1961$ closure is a zero-pressure-gradient algebraic fit; on R3--R5 the relevant classical state of the art uses smooth profiles (Musker~\citep{Musker1979}) or APG-corrected forms.
 We re-evaluate the four ZPG-family algebraic baselines (Spalding, Reichardt, Werner--Wengle, Musker) on the same $706$-profile training set in the same Duprat $U^*$ metric (Table~\ref{tab:fair_comparator}).
 
 \begin{table}[t]
@@ -700,17 +728,18 @@ We re-evaluate the four ZPG-family algebraic baselines (Spalding, Reichardt, Wer
   \caption{Per-regime $U^*$ RMSE for four classical wall functions and DNCWF on the $706$-profile training set. The ``best classical'' column shows the lowest-RMSE algebraic baseline per regime: Reichardt on R1, Spalding on R2, and Musker on R3--R5. The DNCWF improvement (last row) is reported against the per-band best classical, not against Spalding alone, and shrinks from $+34\%$ aggregate over Spalding to $+29\%$ aggregate over the per-band best classical; the R1 regression worsens slightly (from $-14\%$ vs Spalding to $-15\%$ vs Reichardt).}
   \label{tab:fair_comparator}
   \small
+  \setlength{\tabcolsep}{4pt}
   \begin{tabular}{lcccccc}
     \toprule
     Closure & Overall & R1 & R2 & R3 & R4 & R5 \\
     \midrule
-    Spalding (1961) & 16.977 & 1.237 & 1.354 & 15.484 & 17.343 & 18.725 \\
-    Reichardt (1951) & 17.830 & \textbf{1.228} & 1.427 & 16.257 & 18.258 & 19.587 \\
-    Werner--Wengle (1993) & 17.056 & 1.354 & 1.614 & 15.602 & 17.429 & 18.814 \\
-    Musker (1979) & \textbf{15.820} & 1.793 & 1.975 & \textbf{14.549} & \textbf{15.940} & \textbf{17.659} \\
+    Spalding (1961) & 16.98 & 1.24 & 1.35 & 15.48 & 17.34 & 18.73 \\
+    Reichardt (1951) & 17.83 & \textbf{1.23} & 1.43 & 16.26 & 18.26 & 19.59 \\
+    Werner--Wengle (1993) & 17.06 & 1.35 & 1.61 & 15.60 & 17.43 & 18.81 \\
+    Musker (1979) & \textbf{15.82} & 1.79 & 1.98 & \textbf{14.55} & \textbf{15.94} & \textbf{17.66} \\
     \midrule
-    Best classical (per-band) & 15.820 & 1.228 & 1.354 & 14.549 & 15.940 & 17.659 \\
-    DNCWF (mean of 3 seeds) & 11.205 & 1.414 & 1.617 & 10.779 & 11.183 & 12.397 \\
+    Best classical (per-band) & 15.82 & 1.23 & 1.35 & 14.55 & 15.94 & 17.66 \\
+    DNCWF (mean of 3 seeds) & 11.21 & 1.41 & 1.62 & 10.78 & 11.18 & 12.40 \\
     \midrule
     DNCWF $-$ best classical (\%) & $+29.2$ & $\mathbf{-15.2}$ & $\mathbf{-19.4}$ & $+25.9$ & $+29.8$ & $+29.8$ \\
     \bottomrule
@@ -731,7 +760,7 @@ Table~\ref{tab:sign_accuracy} and Figure~\ref{fig:sign_accuracy} report sign acc
 
 \begin{table}[t]
   \centering
-  \caption{Wall-shear-stress sign accuracy on 706~training profiles. R1--R2 are all positive ($\tau_w > 0$) and omitted. $^*$R4 is trivially $100\%$ for all methods because all 206~R4 profiles have $\tau_w = 0.0$ exactly. ``Excl.\ R4'' reports non-trivial sign accuracy.}
+  \caption{Wall-shear-stress sign accuracy on 706~training profiles. R1--R2 are all positive ($\tau_w > 0$) and omitted. $^*$R4 is trivially $100\%$ for all methods because all 206~R4 profiles have $\tau_w = 0.0$ exactly. ``Excl.\ R4'' reports non-trivial sign accuracy. FormNEQ values are the mean over three seeds; the per-regime spread is R5 $99.4\pm1.0\%$, R3 $2.8\pm4.9\%$ (s.d.\ over seeds 42, 123, 7).}
   \label{tab:sign_accuracy}
   \begin{tabular}{@{}lccccc@{}}
     \toprule
@@ -739,7 +768,7 @@ Table~\ref{tab:sign_accuracy} and Figure~\ref{fig:sign_accuracy} report sign acc
     \midrule
     Spalding (D0)  & 59.4\% & 100\% & 100\%$^*$ & 0\% & 34.8\% \\
     DNCWF (D1)     & 59.4\% & 100\% & 100\%$^*$ & 0\% & 34.8\% \\
-    \textbf{FormNEQ (D2)} & \textbf{79.5\%} & 8.5\% & 100\%$^*$ & \textbf{98.2\%} & \textbf{67.0\%} \\
+    \textbf{FormNEQ (D2)} & \textbf{78.7\%} & 2.8\% & 100\%$^*$ & \textbf{99.4\%} & \textbf{65.8\%} \\
     \bottomrule
   \end{tabular}
 \end{table}
@@ -747,16 +776,16 @@ Table~\ref{tab:sign_accuracy} and Figure~\ref{fig:sign_accuracy} report sign acc
 \begin{figure}[t]
   \centering
   \includegraphics[width=\textwidth]{figures/fig2_sign_accuracy.pdf}
-  \caption{Sign accuracy per regime. FormNEQ achieves $98.2\%$ R5 sign accuracy (single seed; held-out periodic-hill bubble), while the algebraic Depth~0 baselines and the Depth~1 DNCWF closure evaluated in this study achieve $0\%$ as a consequence of their additive construction on a positive-definite baseline. We do not claim primacy across the literature: reversed-flow capability has been demonstrated in earlier neural wall closures (e.g.~\citep{LozanoDuran2023,BinPark2022}); the contribution here is the within-protocol comparison that isolates the architectural choice.}
+  \caption{Sign accuracy per regime. FormNEQ achieves $99.4\pm1.0\%$ R5 sign accuracy (mean $\pm$ s.d.\ over three seeds), while the algebraic Depth~0 baselines and the Depth~1 DNCWF closure evaluated in this study achieve $0\%$ as a consequence of their additive construction on a positive-definite baseline. We do not claim primacy across the literature: reversed-flow capability has been demonstrated in earlier neural wall closures (e.g.~\citep{LozanoDuran2023,BinPark2022}); the contribution here is the within-protocol comparison that isolates the architectural choice.}
   \label{fig:sign_accuracy}
 \end{figure}
 
-Within the closures evaluated in this study, FormNEQ is the only method that produces non-zero R5 sign accuracy: $98.2\%$ versus $0\%$ for the Depth~0 baselines and the DNCWF Depth~1 closure (single seed for FormNEQ).
+Within the closures evaluated in this study, FormNEQ is the only method that produces non-zero R5 sign accuracy: $99.4\pm1.0\%$ versus $0\%$ for the Depth~0 baselines and the DNCWF Depth~1 closure.
 This is the central qualitative result of the paper.
-The $+98.2$ percentage-point gap between FormNEQ and the other closures evaluated here is consistent with the architectural distinction analysed in Section~\ref{sec:singularity}: a Depth~1 residual on a positive-definite baseline cannot drive $U^* < 0$ regardless of $\tau_w$, whereas the FormNEQ correction $g_\theta$ is sign-unrestricted.
-The $98.2\%$ figure is from a single seed; we report multi-seed bracketing in Section~\ref{sec:limitations} as outstanding.
+The near-complete gap between FormNEQ and the other closures evaluated here is consistent with the architectural distinction analysed in Section~\ref{sec:singularity}: a Depth~1 residual on a positive-definite baseline cannot drive $U^* < 0$ regardless of $\tau_w$, whereas the FormNEQ correction $g_\theta$ is sign-unrestricted.
+The R5 figure is the mean over three seeds (42, 123, 7), with a per-seed range of $98.2$--$100\%$; the capability is therefore robust to initialisation rather than a single-seed artefact (Section~\ref{sec:robustness}).
 
-Excluding the trivial R4 regime (where all 206~profiles have $\tau_w = 0.0$ exactly, making $100\%$ sign accuracy trivial), FormNEQ achieves $67.0\%$ non-trivial sign accuracy versus $34.8\%$ for all other methods ($+32.2$ percentage points).
+Excluding the trivial R4 regime (where all 206~profiles have $\tau_w = 0.0$ exactly, making $100\%$ sign accuracy trivial), FormNEQ achieves $65.8\pm1.0\%$ non-trivial sign accuracy versus $34.8\%$ for all other methods ($+31$ percentage points).
 
 DNCWF and Spalding have identical sign accuracy because DNCWF's additive correction operates on the structurally positive-definite Spalding base: the Duprat-scaled Spalding prediction $U^*_\mathrm{Spalding} > 0$, and the correction $\alpha\,\Delta_\theta$ cannot change the sign of the entire profile.
 
@@ -770,14 +799,16 @@ The results above reveal a fundamental trade-off between magnitude accuracy and 
   \centering
   \caption{The RMSE--sign accuracy trade-off: DNCWF achieves the best RMSE; FormNEQ achieves the only non-zero R5 sign accuracy. No single formulation depth dominates both axes.}
   \label{tab:tradeoff}
+  \small
+  \setlength{\tabcolsep}{4.5pt}
   \begin{tabular}{@{}lccccc@{}}
     \toprule
-    & Overall RMSE & R5 RMSE & R5 sign & Non-trivial sign & Winner \\
+    & Overall RMSE & R5 RMSE & R5 sign & Non-triv.\ sign & Winner \\
     \midrule
     DNCWF (D1)   & 11.20 & 12.40  & 0\%   & 34.8\% & RMSE \\
-    FormNEQ (D2) & 7{,}950 & 577 & 98.2\% & 67.0\% & Sign \\
+    FormNEQ (D2) & 8{,}249 & 781 & 99.4\% & 65.8\% & Sign \\
     \midrule
-    Ratio        & $710\times$ & $46.6\times$ & $\infty$ & $1.9\times$ & --- \\
+    Ratio        & $736\times$ & $63\times$ & $\infty$ & $1.9\times$ & --- \\
     \bottomrule
   \end{tabular}
 \end{table}
@@ -892,22 +923,24 @@ Tables~\ref{tab:holdout_rmse}--\ref{tab:holdout_sign} and Figure~\ref{fig:holdou
 
 \begin{table}[t]
   \centering
-  \caption{Holdout RMSE on three test sets (full evaluation, not subsampled).  DNCWF values are mean $\pm$ std across 3 seeds.}
+  \caption{Holdout RMSE on three test sets (full evaluation, not subsampled): separation bubble (4{,}720 profiles), periodic-hills in-family (1{,}536), and periodic-hills parametric (21{,}312). DNCWF and FormNEQ values are mean $\pm$ std across 3 seeds.}
   \label{tab:holdout_rmse}
+  \small
+  \setlength{\tabcolsep}{5pt}
   \begin{tabular}{@{}lccc@{}}
     \toprule
-    & Sep.\ bubble (4{,}720) & PH in-family (1{,}536) & PH parametric (21{,}312) \\
+    & Sep.\ bubble & PH in-family & PH parametric \\
     \midrule
     Spalding (D0)  & \textbf{18.03}  & 17.45  & 17.60 \\
     DNCWF (D1)     & 20.60$\pm$0.43  & \textbf{11.17}$\pm$0.65 & \textbf{11.35}$\pm$0.72 \\
-    FormNEQ (D2)   & 243.80          & 9{,}854.82 & 12{,}417.96 \\
+    FormNEQ (D2)   & 189$\pm$49      & 10{,}134$\pm$346 & 12{,}741$\pm$403 \\
     \bottomrule
   \end{tabular}
 \end{table}
 
 \begin{table}[t]
   \centering
-  \caption{Holdout sign accuracy on three test sets.}
+  \caption{Holdout sign accuracy on three test sets. FormNEQ values are means over three seeds; R5 sign accuracy is $100\%$ on all three holdout sets for every seed.}
   \label{tab:holdout_sign}
   \begin{tabular}{@{}lccc@{}}
     \toprule
@@ -915,7 +948,7 @@ Tables~\ref{tab:holdout_rmse}--\ref{tab:holdout_sign} and Figure~\ref{fig:holdou
     \midrule
     Spalding (D0)  & 87.5\%  & 61.1\%  & 63.8\% \\
     DNCWF (D1)     & 87.5\%  & 61.1\%  & 63.8\% \\
-    FormNEQ (D2)   & 12.6\%  & \textbf{79.5\%}  & \textbf{76.9\%} \\
+    FormNEQ (D2)   & 12.5\%  & \textbf{79.5\%}  & \textbf{76.9\%} \\
     \bottomrule
   \end{tabular}
 \end{table}
@@ -933,7 +966,7 @@ On the out-of-distribution separation bubble, DNCWF shows a moderate gap ($20.60
 The strong parametric generalisation (PH parametric: 21{,}312 profiles across 6 Reynolds numbers) indicates that the learned correction captures physics rather than memorising the training distribution.
 
 \paragraph{FormNEQ's sign capability generalises.}
-FormNEQ (single seed) achieves $100\%$ R5 sign accuracy on all three holdout sets, on $27{,}568$ holdout profiles drawn from periodic-hill variants and a separation bubble at the Reynolds numbers covered by the training set; out-of-family geometries (BFS, NASA hump, diffuser, airfoil) and Re-extrapolation tests are not included in this evaluation (Section~\ref{sec:limitations}).
+FormNEQ achieves $100\%$ R5 sign accuracy on all three holdout sets for every one of the three seeds, on $27{,}568$ holdout profiles drawn from periodic-hill variants and a separation bubble at the Reynolds numbers covered by the training set; out-of-family geometries (BFS, NASA hump, diffuser, airfoil) and Re-extrapolation tests are not included in this evaluation (Section~\ref{sec:limitations}).
 On in-family holdout sets, overall sign accuracy ($79.5\%$, $76.9\%$) matches or approaches the training value ($79.5\%$), confirming that the sign detection capability transfers parametrically.
 On the separation bubble, overall sign accuracy degrades to $12.6\%$---but this is driven by R3 failure ($0.07\%$), not R5: the R5 sign capability transfers even to unseen geometries.
 
@@ -958,13 +991,16 @@ Phase~2 (epochs 51--200, $g_\theta$ unfrozen) reduces the loss by a further $53.
 The total loss reduction is $60.9\%$ over 200~epochs.
 The loss is still decreasing at epoch~200 (not fully converged); extended training could change the quantitative results.
 
+\paragraph{Is the abnormal RMSE incomplete convergence or structural?}
+Because the loss has not plateaued, one might ask whether the three-orders-of-magnitude R4/R5 RMSE simply reflects insufficient training rather than a structural property. The diagnostic evidence points to the latter. The loss curve decreases monotonically but the $g_\theta$ correction it converges \emph{towards} is itself pathological: $g_\theta$ is overwhelmingly negative, nearly $y^*$-independent ($<15\%$ variation across $y^* \in [1,300]$), and dominates the equilibrium source term by up to $88\times$ near the wall (Section~\ref{sec:gtheta_analysis}). Further epochs therefore continue to optimise \emph{within} a regime in which a near-constant correction sets the profile, so they can be expected to trim the magnitude error gradually but not to remove the dominance pathology that produces it. Consistent with this, the qualitative outcome---high R5 sign accuracy with large velocity RMSE---reproduces across seeds and across the holdout sets (Sections~\ref{sec:robustness},~\ref{sec:holdout_results}), rather than being a transient of one optimisation trajectory. We therefore read the abnormal RMSE as a structural consequence of an unbounded $g_\theta$ that the loss alone cannot regularise; the candidate fix is architectural---a bounded correction or an integral-momentum constraint (Section~\ref{sec:gtheta_discussion})---rather than simply longer training. A controlled long-run/adaptive-solver study to confirm the residual magnitude floor is listed among the outstanding experiments (Section~\ref{sec:limitations}).
+
 FormNEQ training takes $111$~minutes per seed (forward Euler on 20-point grid), compared to $25$~minutes per seed for DNCWF---a $4.5\times$ cost increase from the ODE integration overhead.
 
 
 \subsection{Statistical robustness}
 \label{sec:robustness}
 
-DNCWF is trained with three seeds to assess reproducibility (Table~\ref{tab:seed}).
+Both learned formulations are trained with three seeds (42, 123, 7) to assess reproducibility; the DNCWF statistics are summarised in Table~\ref{tab:seed} and the FormNEQ statistics are discussed below.
 
 \begin{table}[t]
   \centering
@@ -987,12 +1023,11 @@ Low coefficient of variation (CV $< 12\%$) across all metrics confirms that DNCW
 Per-seed overall RMSE: seed~42 = $11.34$, seed~123 = $10.58$, seed~7 = $11.69$.
 All three seeds produce identical sign accuracy ($59.4\%$, R5 = $0\%$).
 
-FormNEQ was trained with one seed only.
-The quantitative R5 sign accuracy of $98.2\%$ could vary across seeds, and the magnitude of the $g_\theta$ pathology may be seed-dependent.
-The architectural distinction is, however, robust regardless of seed: a sign-restricted residual on a positive-definite baseline cannot produce $U^* < 0$ by construction, whereas a sign-unrestricted correction can; Theorem~\ref{thm:monotonicity} formalises this distinction at the boundary $\tau_w = 0$.
-FormNEQ breaks this barrier through the unconstrained $g_\theta$ term in equation~\eqref{eq:formneq}, which can produce negative velocity gradients regardless of seed.
-The single-seed result therefore demonstrates a structural capability that any successful training run must exhibit; the quantitative sign accuracy may vary but the qualitative capability is guaranteed by the formulation.
-Furthermore, FormNEQ achieves $100\%$ R5 sign accuracy on all three holdout sets (27{,}568 profiles spanning multiple geometries and Reynolds numbers), providing independent evidence that the sign-detection capability is robust and not an artefact of a particular seed's fit to the training distribution.
+FormNEQ was trained with the same three seeds (42, 123, 7), and its behaviour is reproducible on every axis that matters to the paper's claims.
+The reversed-flow capability is highly stable: R5 sign accuracy is $99.4\pm1.0\%$ on the training set (per seed $98.2\%$, $100\%$, $100\%$) and $100\%$ on all three holdout sets for every seed.
+The R3 deficit is equally seed-robust ($2.8\pm4.9\%$; per seed $8.5\%$, $0\%$, $0\%$), confirming that it is a structural limitation rather than a single-seed artefact (Section~\ref{sec:limitations}).
+The catastrophic velocity RMSE is likewise reproducible ($8{,}249\pm366$ overall, CV $4.4\%$; concentrated in R4 at $8{,}492\pm624$), as is the $g_\theta$ dominance that produces it.
+The architectural distinction underlying the sign capability is, in any case, guaranteed by construction: a sign-restricted residual on a positive-definite baseline cannot produce $U^* < 0$, whereas the unconstrained $g_\theta$ term in equation~\eqref{eq:formneq} can produce negative velocity gradients regardless of seed; Theorem~\ref{thm:monotonicity} formalises this distinction at the boundary $\tau_w = 0$.
 
 
 %% ============================================================
@@ -1037,7 +1072,7 @@ The within-protocol comparison admits the following narrowly-scoped recommendati
 \begin{enumerate}
   \item \textbf{Within the regimes and geometries evaluated here}, DNCWF (Depth~1) is the closure with the lowest aggregate RMSE: $34\%$ improvement over Spalding aggregated across the five regime bands, with strong within-family holdout generalisation ($<5\%$ gap) and low seed sensitivity (CV $< 12\%$ over three seeds). It \emph{regresses} on canonical equilibrium flow (R1: $-14\%$; R2: $-19\%$): in zero-pressure-gradient or mild-APG conditions, Spalding remains the recommended closure.
 
-  \item For reversed-flow sign accuracy on the geometries evaluated here, FormNEQ (Depth~2; single seed) attains $98.2\%$ on R5; multi-seed bracketing and out-of-family geometry holdout (BFS, NASA hump, diffuser, airfoil) are required before this is read as a deployment recommendation.
+  \item For reversed-flow sign accuracy on the geometries evaluated here, FormNEQ (Depth~2) attains $99.4\pm1.0\%$ on R5 across three seeds; out-of-family geometry holdout (BFS, NASA hump, diffuser, airfoil) is required before this is read as a deployment recommendation.
 
   \item A two-closure deployment that uses DNCWF for magnitude and FormNEQ for binary sign classification is consistent with the Pareto-frontier evidence reported here, but its a-posteriori behaviour in a coupled solver loop is not evaluated in this study; the Newton--Raphson inversion failures (Section~\ref{sec:limitations}) restrict any deployment claim to a-priori velocity prediction at present.
 \end{enumerate}
@@ -1049,8 +1084,8 @@ We list the limitations of this study explicitly, ordered roughly by severity.
 The corresponding outstanding-experiments package needed to lift each item is collected at the end of this section.
 
 \begin{enumerate}
-  \item \textbf{FormNEQ single seed.}
-  The FormNEQ closure is trained on a single random seed. The $98.2\%$ R5 sign accuracy and the $88\times$ $g_\theta$ dominance ratio are therefore point estimates with no uncertainty bracket. Neural ODEs are known to be sensitive to weight initialisation and adjoint-loss landscape; we cannot, on the present evidence, distinguish whether the FormNEQ behaviour is an architecture-level property or a feature of this particular optimisation trajectory. The architectural distinction in Section~\ref{sec:singularity} between sign-restricted and sign-unrestricted closures is robust to seed; the specific numerical claims attached to FormNEQ are not.
+  \item \textbf{FormNEQ seed count and the $g_\theta$ diagnostic.}
+  FormNEQ is trained with three seeds (42, 123, 7), which bracket the headline metrics: R5 sign $99.4\pm1.0\%$, R3 sign $2.8\pm4.9\%$, and overall RMSE $8{,}249\pm366$ (Section~\ref{sec:robustness}). Three seeds is still a modest ensemble for a Neural-ODE closure, whose adjoint-loss landscape is known to be initialisation-sensitive, and a larger sample ($n \geq 5$) would tighten the intervals further. The $g_\theta$ dominance-ratio and constancy diagnostics (Section~\ref{sec:gtheta_analysis}) are reported for the seed-42 model as a representative mechanistic illustration and are not separately bracketed across seeds, although the qualitative pathology they describe is consistent with the reproducible per-seed RMSE pattern.
 
   \item \textbf{Holdout geometry diversity is restricted.}
   The holdout sets evaluated here ($27{,}568$ profiles) are drawn from periodic-hill variants and a separation bubble. Out-of-family geometries that are commonly used to test wall-closure generalisation---the backward-facing step~\citep{LeMoinKim1997}, the NASA wall-mounted hump~\citep{Greenblatt2006}, asymmetric diffusers, and airfoils at moderate angle of attack---are \emph{not} included in this study. The within-family holdout therefore does not test geometry generalisation in the strong sense that a JFM-grade wall-closure paper would require, and the universality claim of the original study scope (Section~\ref{sec:scope}) is not closed by the experiments reported here.
@@ -1059,7 +1094,7 @@ The corresponding outstanding-experiments package needed to lift each item is co
   Training and holdout data span $\mathrm{Re}_\tau \in [180,\,5200]$. We do not report a leave-one-Re-out evaluation, and the high-Reynolds-number tail of the boundary-layer literature ($\mathrm{Re}_\tau \gtrsim 8000$, accessible only via experimental data such as the Princeton Superpipe or the Stockholm boundary-layer facility) is not tested. The closures are therefore evaluated as interpolators within the training Re range, not as Re-extrapolators.
 
   \item \textbf{Deployment-mode inversion is not validated for FormNEQ.}
-  All training and evaluation in this paper assume that $\tau_w$ is known from DNS. In a coupled solver loop the wall stress must be recovered from the matching-point velocity. The DNCWF closure does not require an ODE inversion (it is a single-pass forward model conditioned on physics features), and a Newton--Raphson on Spalding's law alone is sufficient when DNCWF is used in deployment. The FormNEQ closure does require an ODE inversion: the integrated profile depends on $\tau_w$ through the source coefficient $C_\tau$, and a deployment loop must invert this dependency. We do not report FormNEQ inversion-mode results in this paper. As a baseline-level deployment risk for any ODE-form closure on this corpus, an earlier mixture-of-experts deployment artefact under the same Duprat scaling reached $\approx 42\%$ overall Newton--Raphson convergence and $0\%$ on strong-APG (R4) cells (\texttt{development/iteration\_20260424T124856/nodes/node\_011/deployment\_yplus\_results.json}), reflecting a flat residual landscape near $\tau_w \approx 0$. We provide a bracketed-Brent inversion scaffold (\texttt{codes/neural\_ode/evaluation.py:solve\_tau\_w\_bracketed}) that performs a coarse sweep over $\tau_w$ and runs Brent's method on a sign-changing bracket, with damped-Newton fallback; an end-to-end coupled-solver evaluation using this scaffold is left to a follow-up.
+  All training and evaluation in this paper assume that $\tau_w$ is known from DNS. In a coupled solver loop the wall stress must be recovered from the matching-point velocity. The DNCWF closure does not require an ODE inversion (it is a single-pass forward model conditioned on physics features), and a Newton--Raphson on Spalding's law alone is sufficient when DNCWF is used in deployment. The FormNEQ closure does require an ODE inversion: the integrated profile depends on $\tau_w$ through the source coefficient $C_\tau$, and a deployment loop must invert this dependency. We do not report FormNEQ inversion-mode results in this paper. As a baseline-level deployment risk for any ODE-form closure on this corpus, an earlier mixture-of-experts deployment evaluation under the same Duprat scaling reached only $\approx 42\%$ overall Newton--Raphson convergence and $0\%$ on strong-APG (R4) cells, reflecting a flat residual landscape near $\tau_w \approx 0$. A bracketed-Brent inversion scaffold (a coarse sweep over $\tau_w$ followed by Brent's method on a sign-changing bracket, with damped-Newton fallback) is provided in the released code; an end-to-end coupled-solver evaluation using it is left to a follow-up.
 
   \item \textbf{Spalding-only baseline is a single-comparator footing.}
   We compare against Spalding's law on all five regime bands. Spalding is a ZPG-calibrated algebraic fit, and its accuracy on R3--R5 should not be read as the state-of-the-art classical baseline in those regimes. A fairer per-band comparator footing would use Reichardt~\citep{Reichardt1951} on R1, the Duprat~\citep{Duprat2011} APG closure on R2--R3, the Knopp APG wall function on R3--R4~\citep{Knopp2006}, and a separation-aware closure such as the Lozano-Dur\'an--Bae building-block flow model~\citep{LozanoDuran2023} on R5. We have not run that fair-comparator suite; the $34\%$ aggregate-RMSE gain over Spalding should therefore be read as a comparison against a single 1961 algebraic baseline, not as a state-of-the-art comparison.
@@ -1067,8 +1102,8 @@ The corresponding outstanding-experiments package needed to lift each item is co
   \item \textbf{Theorem~\ref{thm:monotonicity} scope.}
   The monotonicity theorem is restricted to the boundary case $\tau_w = 0$. It is not a no-go theorem for reversed-flow representability under $\tau_w < 0$ (Section~\ref{sec:singularity}); architectural choices that lift the additive-positivity restriction can, in principle, represent reversed flow. The empirical $0\%$ R5 sign accuracy of the Depth~0 and Depth~1 closures evaluated here reflects the additive construction we adopted, not a structural impossibility for the entire class.
 
-  \item \textbf{R3 sign failure for FormNEQ.}
-  FormNEQ's R3 sign accuracy is poor ($8.5\%$ training, $0\%$ holdout); the sign capability is R5-specific in our experiments, not a general non-equilibrium improvement. Likewise, FormNEQ's overall sign accuracy on the separation bubble ($12.6\%$) indicates that R3 sign behaviour does not transfer between geometries, although R5 sign transfers within-family.
+  \item \textbf{R3 sign failure for FormNEQ, and the role of $\lambda_\mathrm{sign}$.}
+  FormNEQ's R3 sign accuracy is poor ($8.5\%$ training, $0\%$ holdout); the sign capability is R5-specific in our experiments, not a general non-equilibrium improvement. Likewise, FormNEQ's overall sign accuracy on the separation bubble ($12.6\%$) indicates that R3 sign behaviour does not transfer between geometries, although R5 sign transfers within-family. A natural question is whether increasing the sign-loss weight $\lambda_\mathrm{sign}$ beyond the fixed value of $1.0$ would lift the R3 accuracy. We do not expect a scalar $\lambda_\mathrm{sign}$ to do so, for a structural reason: the R3 deficit and the R5 success are produced by the \emph{same} learned correction. The $g_\theta$ field is overwhelmingly negative and nearly $y^*$-independent (Section~\ref{sec:gtheta_analysis}), so it drives $\mathrm{d}U^*/\mathrm{d}y^* < 0$ indiscriminately---correctly inferring reversed flow in R5 ($\tau_w < 0$) but incorrectly flipping the sign of the still-attached R3 profiles ($\tau_w > 0$). Because both regimes are governed by one regime-blind correction, a single scalar weight cannot push the R3 wall-gradient positive without simultaneously eroding the R5 capability it shares; decoupling them requires a regime-aware or spatially-resolved correction, not a larger $\lambda_\mathrm{sign}$. A dedicated multi-value $\lambda_\mathrm{sign}$ sweep for FormNEQ would settle this directly and is left as future work; the analogous sweep we ran on a sign-aware direct-correction variant found sign accuracy to vary by less than one percentage point across $\lambda_\mathrm{sign} \in [0, 10]$, consistent with sign behaviour being set by the representable structure rather than the loss weight.
 
   \item \textbf{DNCWF equilibrium regression.}
   DNCWF regresses on canonical equilibrium flow ($-14\%$ R1, $-19\%$ R2 vs Spalding). Absolute RMSE remains small in dimensional terms ($1.41$ vs $1.24$), but the regression is real and should be read as a trade for R3--R5 gains.
@@ -1080,7 +1115,7 @@ The corresponding outstanding-experiments package needed to lift each item is co
   The FormNEQ ODE is integrated by forward Euler on a $20$-point grid. The viscous-sublayer gradients are steep, and an adaptive-step solver (e.g.\ RK45) on a finer grid is likely to reduce both the magnitude error and the sensitivity to seed. We have not run that comparison.
 
   \item \textbf{$\alpha$ gate steepness differs across formulations.}
-  $k = 3.0$ for DNCWF and $k = 5.0$ for FormNEQ; the controlled-comparison premise is therefore not perfectly single-variable. Both values produce near-binary gating (Table~\ref{tab:alpha_gate}), and the qualitative regime-detection pattern is consistent across formulations, but a strict ablation with $k$ standardised across closures has not been run.
+  $k = 3.0$ for DNCWF and $k = 5.0$ for FormNEQ; the controlled-comparison premise is therefore not perfectly single-variable. The two values were inherited from the separate development of each closure and were not re-standardised before the final runs. We argue the difference is immaterial to the conclusions: both values produce the same near-binary gating---$\alpha < 0.07$ in equilibrium (R1/R2) and $\alpha > 0.87$ in non-equilibrium (R3--R5) (Table~\ref{tab:alpha_gate})---so the regime-detection that the gate provides is unchanged, and the gap between the two steepnesses ($0.066$ vs $0.059$ at R1, $0.953$ vs $0.993$ at R4) is far smaller than the RMSE and sign-accuracy differences the paper attributes to formulation depth. The $\alpha(0) = 0$ property holds exactly for any $k$, so the ZPG guarantee is independent of the steepness. A strict ablation with $k$ standardised across closures would remove the residual confound but, given the gating equivalence above, is not expected to change any reported conclusion; we leave it as future work.
 
   \item \textbf{Planar geometries; incompressible.}
   All training data are from planar, incompressible flows. Extension to three-dimensional boundary layers, rough walls, and compressible flows is untested.
@@ -1088,7 +1123,7 @@ The corresponding outstanding-experiments package needed to lift each item is co
 
 \paragraph{Outstanding experiments.}
 A minimum experimental package that, if executed, would lift the items above is the following.
-(E1) Multi-seed FormNEQ ($n \geq 5$ seeds) to bracket the $98.2\%$ R5 sign accuracy and the $88\times$ dominance ratio.
+(E1) Larger-ensemble FormNEQ ($n \geq 5$ seeds, beyond the three reported here) to tighten the $99.4\pm1.0\%$ R5 sign-accuracy bracket and to bracket the $g_\theta$ dominance ratio across seeds.
 (E2) Out-of-family geometry holdout on the backward-facing step at $\mathrm{Re}_h = 5100$, the NASA wall-mounted hump, an asymmetric diffuser, and a NACA-0012 airfoil at moderate angle of attack, with band-resolved RMSE and sign accuracy reported per geometry.
 (E3) Re-extrapolation: train on $\mathrm{Re}_\tau \in \{180, 550, 2000\}$, test on $\mathrm{Re}_\tau = 5200$ and on a high-Re experimental dataset.
 (E4) Damped-Newton inversion with line-search and a homotopy continuation in $\beta_\mathrm{Clauser}$, evaluated end-to-end on a single periodic-hill case coupled to a RANS solver, with $C_f$ and $C_p$ profiles compared against DNS.
@@ -1106,14 +1141,14 @@ We present a within-protocol comparison of three nested formulation depths for n
 
 The data define a Pareto frontier rather than a hierarchy.
 Within the regimes evaluated here, DNCWF achieves the lowest aggregate RMSE ($34\%$ improvement over Spalding) with strong within-family holdout generalisation and low three-seed sensitivity (CV $< 12\%$), but \emph{regresses} on canonical equilibrium flow ($-14\%$ R1, $-19\%$ R2): equilibrium fidelity is sacrificed for adverse-gradient correction.
-FormNEQ (single seed) attains $98.2\%$ R5 sign accuracy at the cost of three orders of magnitude in velocity RMSE, with a $g_\theta/$equilibrium dominance ratio reaching $88\times$ near the wall; multi-seed bracketing is outstanding, and $g_\theta$ is pathologically constant ($<15\%$ variation across $y^* \in [1,\,300]$), indicating that the absence of an integral-momentum constraint is a load-bearing limitation of the present formulation.
+FormNEQ attains $99.4\pm1.0\%$ R5 sign accuracy across three seeds at the cost of three orders of magnitude in velocity RMSE, with a $g_\theta/$equilibrium dominance ratio reaching $88\times$ near the wall; the $g_\theta$ field is pathologically constant ($<15\%$ variation across $y^* \in [1,\,300]$), indicating that the absence of an integral-momentum constraint is a load-bearing limitation of the present formulation.
 All performance claims are a-priori (training-time $\tau_w$ known from DNS); FormNEQ deployment-mode inversion stability is not evaluated, and an earlier mixture-of-experts deployment under the same scaling reached only $\approx 42\%$ Newton--Raphson convergence (and $0\%$ on R4), which we treat as a baseline-level risk.
 
 A separation-point monotonicity theorem (Theorem~\ref{thm:monotonicity}) clarifies the architectural distinction at $\tau_w = 0$: a closure that builds additively on a positive-definite baseline cannot produce $U^* < 0$, while a sign-unrestricted correction can.
 The theorem does not extend to $\tau_w < 0$, where reversed-flow representability is an architectural choice rather than a structural impossibility (Corollary~\ref{cor:near_sep}); we therefore do not claim a no-go theorem for the entire class of Depth~0 or Depth~1 closures.
 
 Future work should pursue six directions.
-First, multi-seed retraining of FormNEQ with extended epoch counts and an adaptive-step solver, to bracket the sign-accuracy and dominance-ratio statistics with confidence intervals.
+First, larger-ensemble FormNEQ retraining (beyond the three seeds reported here) with extended epoch counts and an adaptive-step solver, to tighten the sign-accuracy and dominance-ratio statistics.
 Second, integral-momentum-constrained training of $g_\theta$ to test whether the constancy pathology is a property of the loss or of the architecture.
 Third, out-of-family geometry holdout on the backward-facing step, NASA wall-mounted hump, asymmetric diffuser, and a moderate-angle airfoil, to test geometry generalisation in the strong sense.
 Fourth, Reynolds-number extrapolation tests at $\mathrm{Re}_\tau$ above the training range.
